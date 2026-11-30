@@ -3,13 +3,22 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import sklearn
 
+
 DATA = Path(__file__).parent
 df = pd.read_csv(DATA / "apartments.csv")
 
 
+print("\033[H\033[2J\033[3J", end="")  # clear terminal on run
 # 1
-print(sklearn.__version__)
-print(pd.__version__)
-
+print("1.")
+print("------------------------")
+print(f"sklearn version: {sklearn.__version__}")
+print(f"pandas version: {pd.__version__}")
+print("------------------------")
 # 2
-print(df.apartments.head())
+print("2.")
+print("------------------------")
+print(f"head: \n{df.head()}")
+print("------------------------")
+print(f"shape: \n{df.shape}")
+print("------------------------")
