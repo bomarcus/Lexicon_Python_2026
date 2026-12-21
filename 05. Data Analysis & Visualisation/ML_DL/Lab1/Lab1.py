@@ -5,7 +5,7 @@ import sklearn
 from sklearn.linear_model import LinearRegression
 
 
-DATA = Path(__file__).parent
+DATA = Path(__file__).parent / "data"
 df = pd.read_csv(DATA / "apartments.csv")
 
 
