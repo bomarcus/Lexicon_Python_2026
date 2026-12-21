@@ -27,11 +27,20 @@ venv/
 # macOS
 .DS_Store
 
-# Project-specific exclusions
-/Python Fundamentals/Python Fundamentals Final Project/tests/
-/Python Fundamentals/Python Fundamentals Final Project/extras/
-/Python Fundamentals/Python Fundamentals Final Project/Plan/*
-!/Python Fundamentals/Python Fundamentals Final Project/Plan/flowchart.md
+# Project-specific exclusions (repo = hand-ins only)
+/01. Python Fundamentals/Python Fundamentals Final Project/tests/
+/01. Python Fundamentals/Python Fundamentals Final Project/extras/
+/01. Python Fundamentals/Python Fundamentals Final Project/sketch.py
+/01. Python Fundamentals/Python Fundamentals Final Project/Plan/*
+!/01. Python Fundamentals/Python Fundamentals Final Project/Plan/flowchart.md
+/02. Databases/Lab8/8-1.md
+/03. APIs/Lab10/movies_api/part1_main.py
+/03. APIs/Lab9/9-3-1-2/
+/05. Data Analysis & Visualisation/Lab5/mo.ipynb
+/07. ML & AI Project/Project2/data/taxis_seaborn.csv
+
+# SQLite temp files
+*.db-journal
 
 # Teacher lecture notebooks and course data
 **/demo*.ipynb
@@ -40,5 +49,5 @@ venv/
 **/listings_clean.csv
 
 # Unused project datasets
-**/Project/data/birdstrikes/
-**/Project/data/flights/
+**/Project1/data/birdstrikes/
+**/Project1/data/flights/
