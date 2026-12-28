@@ -1,0 +1,11 @@
+file,title,level,remote,must_have,salary,deadline
+01_greenleaf_junior_python.txt,Junior Python Developer,junior,hybrid,Python;SQL;Git,unknown,31 January
+02_lumen_data_analyst.txt,Data Analyst,unknown,remote,SQL;Excel;Power BI;Python or R,3 800 - 4 300 euro per month,unknown
+03_cobalt_senior_backend.txt,Senior Backend Engineer,senior,on-site,Java or Go;microservices;Kubernetes;security in financial systems,unknown,unknown
+04_bluepeak_ml_engineer.txt,Machine Learning Engineer,mid,hybrid,Python;pandas;scikit-learn;model deployment,unknown,10 February
+05_harbor_it_support.txt,IT Support Technician,junior,on-site,Windows;basic networking;customer service,unknown,unknown
+06_pixelforge_junior_web.txt,Junior Web Developer,junior,remote,HTML;CSS;JavaScript;React,3 000 euro per month,unknown
+07_atlas_ai_chatbot.txt,AI Chatbot Developer,junior,remote,Python;LLM APIs;prompt engineering,unknown,unknown
+08_orbit_python_junior_es.txt,Desarrollador/a Python Junior,junior,hybrid,Python;SQL;Git;inglés,unknown,20 de enero
+09_solace_tech_ninja.txt,Tech Ninja,unknown,unknown,,unknown,unknown
+10_riverbank_bi_developer.txt,Business Intelligence Developer,mid,on-site,SQL;data modelling;ETL;Power BI,unknown,15 February

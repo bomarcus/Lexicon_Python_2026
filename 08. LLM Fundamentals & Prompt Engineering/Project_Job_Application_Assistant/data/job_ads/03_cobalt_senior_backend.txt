@@ -1,0 +1,9 @@
+Senior Backend Engineer - Cobalt Finance
+
+Cobalt Finance builds payment systems used by millions of people. We are looking for a senior engineer to lead the design of our new transaction platform.
+
+You have at least 6 years of experience as a backend developer, and you know Java or Go very well. You have built microservices and run them on Kubernetes. Experience with security in financial systems is required.
+
+You will mentor two junior developers.
+
+The job is on-site in our head office, five days a week.

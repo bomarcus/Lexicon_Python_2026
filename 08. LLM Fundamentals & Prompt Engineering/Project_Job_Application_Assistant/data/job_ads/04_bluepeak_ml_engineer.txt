@@ -1,0 +1,10 @@
+Machine Learning Engineer - Bluepeak Energy
+
+Bluepeak Energy predicts how much energy solar and wind parks will produce tomorrow. Our models help the power grid stay stable.
+
+We need an ML engineer with 2-4 years of experience. You train models in Python with pandas and scikit-learn, and you know how to put models into production.
+
+Must have: Python, pandas, scikit-learn, model deployment.
+Nice to have: PyTorch, time series.
+
+Hybrid work. Apply by 10 February.

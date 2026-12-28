@@ -1,0 +1,11 @@
+Junior Python Developer - Greenleaf Logistics
+
+Greenleaf Logistics moves food and medicine for 300 shops every day. Our small tech team builds the tools that plan routes and track deliveries.
+
+You will write and test Python code for our planning system, work with our SQL database and review code with the team in Git.
+
+Must have: Python, SQL, Git.
+Nice to have: Docker, experience with REST APIs.
+
+We work hybrid: three days in the office, two days from home.
+Apply by 31 January.

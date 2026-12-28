@@ -1,0 +1,10 @@
+Junior Web Developer - Pixelforge Studios
+
+Pixelforge Studios makes websites for small companies and artists.
+
+You build pages with HTML, CSS and JavaScript, and our front ends use React. You get a senior developer as a mentor in your first six months.
+
+Must have: HTML, CSS, JavaScript, React.
+Nice to have: Figma, a portfolio of your own projects.
+
+Remote. Salary: 3 000 euro per month.

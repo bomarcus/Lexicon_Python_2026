@@ -1,0 +1,23 @@
+Sam Rivera
+Junior developer
+
+Profile
+I recently finished a one-year training programme in IT and AI development. Before that I worked for four years in logistics, where I learned to plan, solve problems under time pressure and lead a team.
+
+Skills
+Python, SQL, Git, pandas, scikit-learn, Flask, REST APIs (requests), basic Docker, MongoDB.
+
+Projects
+- Booking system: a web app in Flask with a SQL database, deployed on Heroku.
+- Churn model: a model in scikit-learn that predicts which webshop customers will leave.
+- Chatbot: a local chatbot with a language model through Ollama, with chat history and error handling.
+
+Experience
+2021-2025: Warehouse team leader, FastFreight. Planned the work of a team of 8 people and introduced a new scanning system.
+2019-2021: Warehouse worker, FastFreight.
+
+Education
+2026: IT and AI development programme (1 year).
+
+Languages
+English (fluent), Spanish (basic).

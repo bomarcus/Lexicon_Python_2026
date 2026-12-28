@@ -1,0 +1,10 @@
+Business Intelligence Developer - Riverbank Insurance
+
+Riverbank Insurance wants better reports for its 400 insurance advisers.
+
+You will design data models, build ETL processes and create reports in Power BI. You need at least 3 years of experience with SQL and data modelling.
+
+Must have: SQL, data modelling, ETL, Power BI.
+Nice to have: Python, Azure.
+
+On-site, four days a week. Apply by 15 February.

@@ -1,0 +1,10 @@
+Desarrollador/a Python Junior - Orbit Games
+
+Orbit Games crea juegos para móviles. Buscamos una persona junior para nuestro equipo de herramientas internas.
+
+Tus tareas: escribir scripts en Python, trabajar con bases de datos SQL y usar Git con el equipo.
+
+Requisitos: Python, SQL, Git, inglés.
+Se valora: experiencia con APIs.
+
+Trabajo híbrido. Envía tu solicitud antes del 20 de enero.

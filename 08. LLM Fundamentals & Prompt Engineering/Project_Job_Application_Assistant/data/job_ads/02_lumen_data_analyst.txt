@@ -1,0 +1,10 @@
+Data Analyst - Lumen Retail
+
+Lumen Retail runs 45 clothing stores and an online shop. We want to understand our customers better and need an analyst who turns data into decisions.
+
+What you will do: write SQL queries, build dashboards in Power BI, and present results to store managers.
+
+Requirements: SQL, Excel, Power BI, and Python or R.
+A plus: statistics, A/B testing.
+
+This is a fully remote job. Salary: 3 800 - 4 300 euro per month.

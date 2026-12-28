@@ -1,0 +1,23 @@
+Jordan Lee
+Data analyst (career changer)
+
+Profile
+After six years as a store manager I want to work with data full time. In my last job I used sales data every week to plan staff and orders.
+
+Skills
+Excel (advanced: pivot tables, formulas), SQL, Power BI, Python (pandas, basics), presenting to groups.
+
+Projects
+- Sales dashboard in Power BI for my own store, used by the regional manager.
+- Course project: analysis of 2 years of sales data with SQL and pandas.
+
+Experience
+2019-2025: Store manager, Corner Market Group. Responsible for 15 staff and a yearly budget.
+2016-2019: Sales assistant, Corner Market Group.
+
+Education
+2025: Data analysis course (6 months).
+2016: Bachelor in Business Administration.
+
+Languages
+English (fluent).
