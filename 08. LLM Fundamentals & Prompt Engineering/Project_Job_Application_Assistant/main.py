@@ -26,7 +26,11 @@ class JobAd(BaseModel):
 # 2
 # Prompt v1 (keep every version for the prompt log in step 3)
 SYSTEM_JOB = "You read a job ad and fill in the fields of the schema. Use only facts from the ad."
-# v1: <prompt> -> level x/10 remote x/10 skills x/x
+# PROMPT LOG (step 3), score = level / remote / must-have skills found
+# v1 (2026-12-29): base prompt above
+#    -> level 8/10  remote 10/10  skills 27/33
+#    misses: 03 0/4 (model wrote long phrases, "knowledge of Java or Go"),
+#            05 level unknown vs junior, 07 level mid vs junior
 
 
 def extract_job(text):
