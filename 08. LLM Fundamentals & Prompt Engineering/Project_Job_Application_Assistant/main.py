@@ -25,12 +25,27 @@ class JobAd(BaseModel):
 
 # 2
 # Prompt v1 (keep every version for the prompt log in step 3)
-SYSTEM_JOB = "You read a job ad and fill in the fields of the schema. Use only facts from the ad."
+SYSTEM_JOB_V1 = "You read a job ad and fill in the fields of the schema. Use only facts from the ad."
 # PROMPT LOG (step 3), score = level / remote / must-have skills found
 # v1 (2026-12-29): base prompt above
 #    -> level 8/10  remote 10/10  skills 27/33
 #    misses: 03 0/4 (model wrote long phrases, "knowledge of Java or Go"),
 #            05 level unknown vs junior, 07 level mid vs junior
+
+SYSTEM_JOB_V2 = "You read a job ad and fill in the fields of the schema. Use only facts from the ad. List must_have as short skill names only, e.g. 'Rust or C++', not 'knowledge of Rust or C++'."
+# v2: + "List must_have as short skill names only" (example not from any ad)
+#    -> level 8/10  remote 10/10  skills 33/33
+#    skills fixed (03 0/4 -> 4/4). still wrong: 05 level unknown vs junior, 07 level mid vs junior
+
+# v3: v2 + one few-shot example (made-up ad, in none of the 10 ads)
+EXAMPLE_AD = "Junior Data Engineer - Nordfish AB. 1-2 years with Rust or C++ and Airflow. Remote. Apply by 3 March."
+EXAMPLE_ANSWER = '{"title": "Junior Data Engineer", "company": "Nordfish AB", "level": "junior", "remote": "remote", "must_have": ["Rust or C++", "Airflow"], "nice_to_have": [], "salary": null, "deadline": "3 March"}'
+#    -> level 6/10  remote 10/10  skills 30/33   (WORSE than v2)
+#    the example pulled answers toward it: 02 unknown -> junior, 10 mid -> senior,
+#    and shorter skill lists (missed Excel, customer service, inglés)
+# BEST = v2: the one short-skill-names rule fixed skills without changing level.
+
+SYSTEM_JOB_V3 = SYSTEM_JOB_V2  # v3 used the same system prompt + the example messages
 
 
 def extract_job(text):
@@ -39,14 +54,17 @@ def extract_job(text):
         response = ollama.chat(
             model=MODEL,
             messages=[
-                {"role": "system", "content": SYSTEM_JOB},
+                {"role": "system", "content": SYSTEM_JOB_V2},  # best version (see log)
+                # v3 few-shot (worse, see log):
+                # {"role": "user", "content": f"### JOB AD ###\n{EXAMPLE_AD}\n### END ###"},
+                # {"role": "assistant", "content": EXAMPLE_ANSWER},
                 {"role": "user", "content": f"### JOB AD ###\n{text}\n### END ###"},
             ],
             format=JobAd.model_json_schema(),
             options={"temperature": 0},
         )
         try:
-            return JobAd.model_validate_json(response.message.content)
+            return JobAd.model_validate_json(response.message.content or "")
         except ValidationError as e:
             print(f" try{attempt} failed")
             print(e.errors())
@@ -93,7 +111,7 @@ def mark(model, label):
 for row in labels.itertuples():
     job = jobs.get(row.file)
     if job is None:
-        results.append({"ad": row.file[:2], "level": "extraction failed"})
+        results.append({"ad": str(row.file)[:2], "level": "extraction failed"})
         continue
     if job.level == row.level:
         level_points += 1
@@ -115,7 +133,7 @@ for row in labels.itertuples():
     skills_total += len(wanted)
     results.append(
         {
-            "ad": row.file[:2],
+            "ad": str(row.file)[:2],
             "level": mark(job.level, row.level),
             "remote": mark(job.remote, row.remote),
             "skills": f"{found}/{len(wanted)}",
