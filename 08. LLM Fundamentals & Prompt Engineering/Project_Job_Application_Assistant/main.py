@@ -4,7 +4,7 @@ import pydantic
 from typing import Literal
 from pydantic import BaseModel, ValidationError
 import pandas as pd
-
+import re
 
 print("\033[H\033[2J\033[3J", end="")  # clear terminal on run
 # print(f" pydantic: {pydantic.__version__}")
@@ -137,10 +137,23 @@ USE_CACHE = True  # if false ask model again
 CACHE = Path(__file__).parent / "CACHE"
 
 
-print("Extracting job ads")
+print("JOB APPLICATION ASSISTANT")
+print(
+    "Reads 10 job ads and 2 CVs, and matches them. The model answers, the code checks."
+)
+
+print("\n---- 1-2. Read the job ads ----")
+print(
+    f"{MODEL} turns each ad into fixed fields (title, level, skills...). Prompt {JOB_VERSION}."
+)
+print("✓ = the ad was read, ✗ = the model failed twice.\n")
+print(f"{'ad':4}{'title':42}company")
+print("-" * 90)
 # go through every ad file, 01 to 10, and store each JobAd in jobs
 for ad in sorted(ads.glob("*.txt")):
-    print(f"  {ad.name} ...", end=" ", flush=True)
+    print(
+        f"{ad.name[:2]:4}", end="", flush=True
+    )  # flush: show the number while we wait
     # use the saved answer if we have one, else ask the model and save it
     saved = CACHE / f"{ad.stem}_{JOB_VERSION}.json"
     if USE_CACHE and saved.exists():
@@ -154,12 +167,11 @@ for ad in sorted(ads.glob("*.txt")):
         job.must_have = join_or(job.must_have, ad_text)
         # code check: keep only the skills that are really in the ad text
         job.must_have = [skill for skill in job.must_have if skill.lower() in ad_text]
-    print("done")
     jobs[ad.name] = job  # key = filename, same as the "file" column in labels
     if job is None:
-        print(ad.name, "extraction failed")
-    # else:
-    #     print(job.model_dump_json(indent=2))
+        print("✗ extraction failed")
+    else:
+        print(f"✓ {job.title:40}{job.company}")
 
 
 # compare
@@ -224,8 +236,11 @@ for row in labels.itertuples():
         }
     )
 
-print()
-print("Score per ad (model / my label)")
+print("\n---- 3. How often is the model right? ----")
+print("Each ad is compared with the right answers in job_labels.csv.")
+print(
+    "✓ = same as the label, ✗ = wrong. skills = must-have skills found / in the label.\n"
+)
 print(f"{'ad':4}{'level':26}{'remote':22}{'skills':8}missing")
 print("-" * 90)
 # print one line per ad
@@ -238,7 +253,11 @@ print(
 )
 
 # ---- 4. Don't invent ----
-print(" ---- 4. Don't invent ----")
+print("\n---- 4. Does the model make things up? ----")
+print("Counts salaries, deadlines and skills that are not in the ad. Goal: 0.")
+print("✓ = nothing made up, ✗ = made up (shows what).\n")
+print(f"{'ad':4}{'salary':26}{'deadline':22}skills")
+print("-" * 90)
 
 invented_salary = 0
 invented_deadline = 0
@@ -258,27 +277,29 @@ for row in labels.itertuples():
     job = jobs.get(row.file)
     if job is None:
         continue
+    salary_mark, deadline_mark, made_up = "✓", "✓", []  # one table row per ad
     # salary
     if row.salary == "unknown" and has_number(job.salary):
         invented_salary += 1
-        print(f"  {str(row.file)[:2]}  invented salary:   {job.salary!r}")
+        salary_mark = f"✗ {job.salary}"
     # deadline (same check)
     if row.deadline == "unknown" and has_number(job.deadline):
         invented_deadline += 1
-        print(f"  {str(row.file)[:2]}  invented deadline: {job.deadline!r}")
+        deadline_mark = f"✗ {job.deadline}"
 
     # skills: invented if the words are not in the ad text
     ad_text = (DATA / "job_ads" / str(row.file)).read_text().lower()
     for skill in job.must_have:
         if skill.lower() not in ad_text:
             invented_skill += 1
-            print(f"  {str(row.file)[:2]}  invented skill:    {skill!r}")
+            made_up.append(skill)
+    skills_mark = f"✗ {', '.join(made_up)}" if made_up else "✓"
+    print(f"{str(row.file)[:2]:4}{salary_mark:26}{deadline_mark:22}{skills_mark}")
 
 invented_total = invented_salary + invented_deadline + invented_skill
-print("invented salary:", invented_salary)
-print("invented deadline:", invented_deadline)
-print("invented skill:", invented_skill)
-print("invented values total: ", invented_total)
+print(
+    f"\nTOTAL   invented salary {invented_salary}   deadline {invented_deadline}   skills {invented_skill}   all {invented_total}"
+)
 
 # ---- 5. Turn a CV into a profile ----
 
@@ -379,19 +400,129 @@ sam = extract_profile(CV_SAM_RIVERA.read_text())
 jordan = extract_profile(CV_JORDAN_LEE.read_text())
 
 
-print("\n ---- 5. CV profiles ----")
+print("\n---- 5. Read the CVs ----")
+print(f"The model turns each CV into a profile. Prompt {PROFILE_VERSION}.")
+print("The numbers show how many items it found.\n")
+print(f"{'cv':30}{'skills':12}{'education':14}jobs")
+print("-" * 90)
 for profile in (sam, jordan):
     if profile is None:
-        print("Extraction failed")
+        print("✗ extraction failed")
     else:
         print(
-            f"{profile.name}: {len(profile.skills)} skills, {len(profile.education)} education, {len(profile.experience)} jobs"
+            f"✓ {profile.name:28}{len(profile.skills):<12}{len(profile.education):<14}{len(profile.experience)}"
         )
 
 # ---- 6. Skill by skill, with evidence ----
 
 
-class MatchSkill:
+SYSTEM_MATCH_V1 = "Does the CV show this skill? met is true only if it does. evidence is an exact quote from the CV, or an empty string"
+
+# v2: v1 + short quote from one line, without the heading
+SYSTEM_MATCH_V2 = (
+    SYSTEM_MATCH_V1
+    + ". Copy the quote character for character from ONE line of the CV, at most 10 words. Never include headings."
+)
+
+# v3: v2 + a related skill is not proof
+SYSTEM_MATCH_V3 = (
+    SYSTEM_MATCH_V2
+    + " The quote must show this exact skill. A related skill is not proof: 'PostgreSQL' does not show 'Oracle'."
+    + " If you are not sure, met is false and evidence is an empty string."
+)
+
+MATCH_VERSION = "v3"  # which version to run
+SYSTEM_MATCHES = {
+    "v1": SYSTEM_MATCH_V1,
+    "v2": SYSTEM_MATCH_V2,
+    "v3": SYSTEM_MATCH_V3,
+}
+SYSTEM_MATCH = SYSTEM_MATCHES[MATCH_VERSION]
+
+
+class MatchSkill(BaseModel):
+    """The answer for one skill: does the CV show it, and where?"""
+
     skill: str
     met: bool
-    evidence: str | None
+    evidence: str
+
+
+def match_skill(skill, cv_text):
+    """Ask the model if the CV shows one skill, e.g. "Python". Returns a MatchSkill"""
+    messages = [{"role": "system", "content": SYSTEM_MATCH}]
+    messages.append(
+        {
+            "role": "user",
+            "content": f"### SKILL ###\n{skill}\n### CV ###\n{cv_text}\n### END ###",
+        }
+    )
+
+    for attempt in range(2):
+        response = ollama.chat(
+            model=MODEL,
+            messages=messages,
+            format=MatchSkill.model_json_schema(),
+            options={"temperature": 0},
+        )
+        try:
+            return MatchSkill.model_validate_json(response.message.content or "")
+        except ValidationError as e:
+            print(f"try {attempt} failed")
+            print(e.errors())
+
+    return None
+
+
+def names_skill(skill, evidence):
+    """True if the quote names the skill. For "Java or Go", one of them is enough"""
+    for option in skill.split(" or "):
+        # \b = whole words only, so "R" doesn't match inside "REST"
+        if re.search(rf"\b{re.escape(option)}\b", evidence, re.IGNORECASE):
+            return True
+    return False
+
+
+def check_evidence(result, cv_text):
+    """Code check: met only counts if the quote is really in the CV"""
+
+    named = names_skill(result.skill, result.evidence)
+    found = result.evidence != "" and result.evidence.lower() in cv_text.lower()
+
+    if result.met and not (found and named):
+        result.met = False
+    return result
+
+
+def match(job, cv_text):
+    results = []
+    for skill in job.must_have:
+        result = match_skill(skill, cv_text)
+        if result is None:
+            result = MatchSkill(skill=skill, met=False, evidence="")
+        result.skill = skill
+        results.append(check_evidence(result, cv_text))
+    return results
+
+
+print("\n---- 6. Does the CV show the skill? ----")
+print("The model must give a quote from the CV as proof. The code says no if the quote")
+print("is not in the CV, or does not name the skill.")
+print("✓ = the CV shows it, ✗ = no proof.")
+sam_cv = CV_SAM_RIVERA.read_text()
+
+# test on two ads: 01 fits Sam (should be ✓), 03 does not (should be ✗)
+for file in ("01_greenleaf_junior_python.txt", "03_cobalt_senior_backend.txt"):
+    job = jobs[file]
+    print(f"\nSam Rivera / {job.title}, {job.company}")
+    print(f"{'skill':34}why")
+    print("-" * 90)
+    for result in match(job, sam_cv):
+        if result.met:
+            reason = f"proof: {result.evidence}"
+        elif result.evidence:  # the model gave a quote, but the code did not accept it
+            reason = f"code rejected the quote: {result.evidence}"
+        else:
+            reason = "the model found nothing in the CV"
+        symbol = "✓" if result.met else "✗"
+        print(f"{symbol} {result.skill:32}{reason}")
