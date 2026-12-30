@@ -164,6 +164,10 @@ for ad in sorted(ads.glob("*.txt")):
 
 # compare
 
+# TEST SET: job_labels.csv holds the right answers. It is only used for scoring,
+# the model never sees it, and no prompt example comes from the ads.
+# Limit: the best prompt was picked on the same 10 ads we score on, so the score
+# is probably a bit optimistic for new ads.
 labels = pd.read_csv(DATA / "job_labels.csv", keep_default_na=False)
 # print(labels)
 
@@ -275,3 +279,119 @@ print("invented salary:", invented_salary)
 print("invented deadline:", invented_deadline)
 print("invented skill:", invented_skill)
 print("invented values total: ", invented_total)
+
+# ---- 5. Turn a CV into a profile ----
+
+CV_JORDAN_LEE = DATA / "cvs" / "jordan_lee.txt"
+CV_SAM_RIVERA = DATA / "cvs" / "sam_rivera.txt"
+
+# PROMPT LOG (step 5), checked by hand against both CVs
+# v1 -> Sam: two warehouse jobs ended up in education. Jordan ok
+# v2 -> Sam ok. Jordan: pandas missing
+# v3 -> Sam ok, pandas back. Jordan: "presenting to groups" missing
+# v4 -> Sam ok (also keeps "basic Docker"). Jordan: only pandas missing, from "Python (pandas, basics)"
+# BEST = v4. Known miss: pandas for Jordan. Step 6 checks the full CV text, so it does not affect the matching.
+
+# v1: base prompt
+SYSTEM_PROFILE_V1 = "Read CV and extract according to schemas. List every skill the CV mentions. Use only facts from the CV"
+
+# v2: v1 + keep jobs out of education
+SYSTEM_PROFILE_V2 = (
+    SYSTEM_PROFILE_V1
+    + ". education: only what is under 'Education' in the CV. Jobs go in experience, never in education."
+)
+
+# v3: v2 + split skills in brackets
+SYSTEM_PROFILE_V3 = (
+    SYSTEM_PROFILE_V2
+    + " Skills in brackets are their own items, e.g. 'Java (Spring)' becomes 'Java' and 'Spring'."
+)
+
+# v4: same instructions as v2 + one example (invented person)
+SYSTEM_PROFILE_V4 = SYSTEM_PROFILE_V2
+EXAMPLE_CV = """Alex Berg
+Skills
+Java (Spring, basics), Linux, running workshops.
+Experience
+2018-2022: Baker, Old Town Bakery.
+Education
+2023: Web course (3 months)."""
+EXAMPLE_PROFILE = '{"name": "Alex Berg", "skills": ["Java", "Spring", "Linux", "running workshops"], "education": ["Web course (3 months)"], "experience": [{"role": "Baker", "place": "Old Town Bakery", "year": "2018-2022"}]}'
+
+PROFILE_VERSION = "v4"  # which version to run
+SYSTEM_PROFILES = {
+    "v1": SYSTEM_PROFILE_V1,
+    "v2": SYSTEM_PROFILE_V2,
+    "v3": SYSTEM_PROFILE_V3,
+    "v4": SYSTEM_PROFILE_V4,
+}
+SYSTEM_PROFILE = SYSTEM_PROFILES[PROFILE_VERSION]
+
+
+class Experience(BaseModel):
+    """One job in a CV. Used as a list inside Profile."""
+
+    role: str
+    place: str
+    year: str
+
+
+class Profile(BaseModel):
+    """The fields we want from every cv. The model must answer in this shape."""
+
+    name: str
+    skills: list[str]
+    education: list[str]
+    experience: list[Experience]
+
+
+def extract_profile(text):
+    """Send one cv to the model and return it as a Profile"""
+    messages = [{"role": "system", "content": SYSTEM_PROFILE}]
+    if PROFILE_VERSION == "v4":  # few-shot: show one example first
+        messages.append(
+            {
+                "role": "user",
+                "content": f"### CV ###\n{EXAMPLE_CV}\n### END ###",
+            }
+        )
+        messages.append({"role": "assistant", "content": EXAMPLE_PROFILE})
+
+    messages.append({"role": "user", "content": f"### CV ###\n{text}\n### END ###"})
+
+    for attempt in range(2):
+        response = ollama.chat(
+            model=MODEL,
+            messages=messages,
+            format=Profile.model_json_schema(),
+            options={"temperature": 0},
+        )
+        try:
+            return Profile.model_validate_json(response.message.content or "")
+        except ValidationError as e:
+            print(f"try {attempt} failed")
+            print(e.errors())
+
+    return None
+
+
+sam = extract_profile(CV_SAM_RIVERA.read_text())
+jordan = extract_profile(CV_JORDAN_LEE.read_text())
+
+
+print("\n ---- 5. CV profiles ----")
+for profile in (sam, jordan):
+    if profile is None:
+        print("Extraction failed")
+    else:
+        print(
+            f"{profile.name}: {len(profile.skills)} skills, {len(profile.education)} education, {len(profile.experience)} jobs"
+        )
+
+# ---- 6. Skill by skill, with evidence ----
+
+
+class MatchSkill:
+    skill: str
+    met: bool
+    evidence: str | None
