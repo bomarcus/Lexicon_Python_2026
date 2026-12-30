@@ -13,6 +13,8 @@ DATA = Path(__file__).parent / "data"
 
 
 class JobAd(BaseModel):
+    """The fields we want from every job ad. The model must answer in this shape."""
+
     title: str
     company: str
     level: Literal["junior", "mid", "senior", "unknown"]
@@ -45,23 +47,66 @@ EXAMPLE_ANSWER = '{"title": "Junior Data Engineer", "company": "Nordfish AB", "l
 #    and shorter skill lists (missed Excel, customer service, inglés)
 # BEST = v2: the one short-skill-names rule fixed skills without changing level.
 
-SYSTEM_JOB_V3 = SYSTEM_JOB_V2  # v3 used the same system prompt + the example messages
+# V3 = same instructions as V2, plus the Nordfish example (EXAMPLE_AD / EXAMPLE_ANSWER)
+SYSTEM_JOB_V3 = SYSTEM_JOB_V2
+
+SYSTEM_JOB_V4 = (
+    SYSTEM_JOB_V2
+    + " use null when the ad gives no salary or deadline, and never guess."
+)
+
+SYSTEM_JOB_V5 = (
+    SYSTEM_JOB_V2
+    + " Copy salary and deadline exactly as the ad writes them."
+    + " use null when the ad gives no salary or deadline, and never guess."
+)
+
+SYSTEM_JOB_V6 = (
+    SYSTEM_JOB_V2
+    + " Copy salary and deadline exactly as the ad writes them."
+    + " use null when the ad gives no salary or deadline, and never guess."
+    + " If the ad says 'X or Y', keep it as ONE item, e.g. 'Rust or C++', never as two items."
+)
+
+# PROMPT LOG (step 4), invented values = salary + deadline + skills not in the ad (before the code check)
+# v1 -> invented 3 (03: three long phrases)        level 8/10  remote 10/10  skills 27/33
+# v2 -> invented 0                                 level 8/10  remote 10/10  skills 33/33
+# v3 -> invented 1 (08 "English")                  level 6/10  remote 10/10  skills 30/33
+# v4 -> invented 1 (03 "leadership/mentoring")     level 8/10  remote 10/10  skills 33/33, lost the real salary in 06
+# v5 -> invented 0                                 level 8/10  remote 10/10  skills 33/33
+# v6 -> invented 1 (09 "problem-solving skills")   level 8/10  remote 10/10  skills 32/33, "X or Y" still split
+# BEST = v5. "X or Y" is fixed in code instead (join_or).
+
+JOB_VERSION = "v5"  # which version to run
+SYSTEM_JOBS = {
+    "v1": SYSTEM_JOB_V1,
+    "v2": SYSTEM_JOB_V2,
+    "v3": SYSTEM_JOB_V3,
+    "v4": SYSTEM_JOB_V4,
+    "v5": SYSTEM_JOB_V5,
+    "v6": SYSTEM_JOB_V6,
+}  # list of available jobs
+SYSTEM_JOB = SYSTEM_JOBS[JOB_VERSION]  # look up the prompt text for the chosen version
 
 
 def extract_job(text):
-    """Send one job ad to the model and return it as a JobAd"""
+    """Send one job ad to the model and return it as a JobAd (None if it fails twice)"""
+    # build the conversation: instructions first, the ad last
+    messages = [{"role": "system", "content": SYSTEM_JOB}]
+    if JOB_VERSION == "v3":  # few-shot: show one example first
+        messages.append(
+            {"role": "user", "content": f"### JOB AD ###\n{EXAMPLE_AD}\n### END ###"}
+        )
+        messages.append({"role": "assistant", "content": EXAMPLE_ANSWER})
+    messages.append({"role": "user", "content": f"### JOB AD ###\n{text}\n### END ###"})
+
+    # try twice: if the answer does not fit JobAd, ask once more
     for attempt in range(2):
         response = ollama.chat(
             model=MODEL,
-            messages=[
-                {"role": "system", "content": SYSTEM_JOB_V2},  # best version (see log)
-                # v3 few-shot (worse, see log):
-                # {"role": "user", "content": f"### JOB AD ###\n{EXAMPLE_AD}\n### END ###"},
-                # {"role": "assistant", "content": EXAMPLE_ANSWER},
-                {"role": "user", "content": f"### JOB AD ###\n{text}\n### END ###"},
-            ],
-            format=JobAd.model_json_schema(),
-            options={"temperature": 0},
+            messages=messages,
+            format=JobAd.model_json_schema(),  # force the JobAd shape
+            options={"temperature": 0},  # same answer every run
         )
         try:
             return JobAd.model_validate_json(response.message.content or "")
@@ -71,17 +116,46 @@ def extract_job(text):
     return None
 
 
+def join_or(skills, ad_text):
+    """Put 'Java', 'Go' back together when the ad says 'Java or Go'"""
+    joined = []
+    for skill in skills:
+        # does the ad say "<previous skill> or <this skill>"? then make them one item
+        if joined and f"{joined[-1]} or {skill}".lower() in ad_text:
+            joined[-1] = f"{joined[-1]} or {skill}"
+        else:
+            joined.append(skill)
+    return joined
+
+
 # loop over ads
 ads = DATA / "job_ads"
 jobs = {}
 
+# save
+USE_CACHE = True  # if false ask model again
+CACHE = Path(__file__).parent / "CACHE"
+
 
 print("Extracting job ads")
+# go through every ad file, 01 to 10, and store each JobAd in jobs
 for ad in sorted(ads.glob("*.txt")):
     print(f"  {ad.name} ...", end=" ", flush=True)
-    job = extract_job(ad.read_text())
+    # use the saved answer if we have one, else ask the model and save it
+    saved = CACHE / f"{ad.stem}_{JOB_VERSION}.json"
+    if USE_CACHE and saved.exists():
+        job = JobAd.model_validate_json(saved.read_text())
+    else:
+        job = extract_job(ad.read_text())
+        if job is not None:
+            saved.write_text(job.model_dump_json(indent=2))
+    if job is not None:
+        ad_text = ad.read_text().lower()
+        job.must_have = join_or(job.must_have, ad_text)
+        # code check: keep only the skills that are really in the ad text
+        job.must_have = [skill for skill in job.must_have if skill.lower() in ad_text]
     print("done")
-    jobs[ad.name] = job
+    jobs[ad.name] = job  # key = filename, same as the "file" column in labels
     if job is None:
         print(ad.name, "extraction failed")
     # else:
@@ -108,27 +182,32 @@ def mark(model, label):
     return f"✗ {model} (label {label})"
 
 
+# compare: one row = my labels for one ad, job = the model's answer for the same ad
 for row in labels.itertuples():
     job = jobs.get(row.file)
-    if job is None:
+    if job is None:  # extraction failed, go to the next ad
         results.append({"ad": str(row.file)[:2], "level": "extraction failed"})
         continue
     if job.level == row.level:
         level_points += 1
     if job.remote == row.remote:
         remote_points += 1
+    # wanted = my skills, skills = the model's skills (lowercase)
     wanted = str(row.must_have).split(";") if row.must_have else []
     skills = [item.lower() for item in job.must_have]
 
     found = 0
     missing = []
+    # look for each of my skills in the model's list
     for item in wanted:
+        # "Java or Go" also counts if the model only wrote "Java" or "Go"
         options = [item.lower()] + item.lower().split(" or ")
         if any(option in skills for option in options):
             found += 1
         else:
             missing.append(item)
 
+    # add this ad to the totals and save its row for the table
     skills_found += found
     skills_total += len(wanted)
     results.append(
@@ -145,6 +224,7 @@ print()
 print("Score per ad (model / my label)")
 print(f"{'ad':4}{'level':26}{'remote':22}{'skills':8}missing")
 print("-" * 90)
+# print one line per ad
 for r in results:
     print(
         f"{r['ad']:4}{r.get('level', ''):26}{r.get('remote', ''):22}{r.get('skills', ''):8}{r.get('missing', '')}"
@@ -152,3 +232,46 @@ for r in results:
 print(
     f"\nTOTAL   level {level_points}/10   remote {remote_points}/10   skills {skills_found}/{skills_total}"
 )
+
+# ---- 4. Don't invent ----
+print(" ---- 4. Don't invent ----")
+
+invented_salary = 0
+invented_deadline = 0
+invented_skill = 0
+
+invented_total = 0
+
+
+def has_number(value):
+    """True if the text has at least one digit, e.g. '31 January'"""
+    # value or "": None becomes empty text, because we can't loop over None
+    return any(char.isdigit() for char in value or "")
+
+
+# count values the model made up: my label says "unknown", but the model gave one
+for row in labels.itertuples():
+    job = jobs.get(row.file)
+    if job is None:
+        continue
+    # salary
+    if row.salary == "unknown" and has_number(job.salary):
+        invented_salary += 1
+        print(f"  {str(row.file)[:2]}  invented salary:   {job.salary!r}")
+    # deadline (same check)
+    if row.deadline == "unknown" and has_number(job.deadline):
+        invented_deadline += 1
+        print(f"  {str(row.file)[:2]}  invented deadline: {job.deadline!r}")
+
+    # skills: invented if the words are not in the ad text
+    ad_text = (DATA / "job_ads" / str(row.file)).read_text().lower()
+    for skill in job.must_have:
+        if skill.lower() not in ad_text:
+            invented_skill += 1
+            print(f"  {str(row.file)[:2]}  invented skill:    {skill!r}")
+
+invented_total = invented_salary + invented_deadline + invented_skill
+print("invented salary:", invented_salary)
+print("invented deadline:", invented_deadline)
+print("invented skill:", invented_skill)
+print("invented values total: ", invented_total)

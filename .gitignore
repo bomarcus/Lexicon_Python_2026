@@ -51,3 +51,5 @@ venv/
 # Unused project datasets
 **/Project1/data/birdstrikes/
 **/Project1/data/flights/
+
+**/CACHE/
