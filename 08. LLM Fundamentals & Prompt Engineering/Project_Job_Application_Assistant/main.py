@@ -15,7 +15,8 @@ USE_CACHE = True  # False = ask the model again, even if the answer is saved
 JOB_VERSION = "v5"  # step 2-4, reading the ads (v5 is best)
 PROFILE_VERSION = "v4"  # step 5, reading the CVs (v4 is best)
 MATCH_VERSION = "v3"  # step 6-7, matching (v3 is best)
-LETTER_VERSION = "v7"  # step 8, cover letters
+LETTER_VERSION = "v7"  # step 8, cover letters (v7 is best)
+CHECK_VERSION = "v2"  # step 9, the fact checker (v2 is best)
 # -------------------------------------------------------
 DATA = Path(__file__).parent / "data"
 
@@ -141,6 +142,7 @@ jobs = {}
 
 # save
 CACHE = Path(__file__).parent / "CACHE"
+CACHE.mkdir(exist_ok=True)  # make the folder if it doesn't exist yet
 
 
 print("JOB APPLICATION ASSISTANT")
@@ -501,6 +503,7 @@ def match_skill(skill, cv_text):
 
 def names_skill(skill, evidence):
     """True if the quote names the skill. For "Java or Go", one of them is enough"""
+    skill = skill.lower().replace("inglés", "english")  # step 10: the Spanish ad
     for option in skill.split(" or "):
         # \b = whole words only, so "R" doesn't match inside "REST"
         if re.search(rf"\b{re.escape(option)}\b", evidence, re.IGNORECASE):
@@ -612,6 +615,8 @@ for file in ("01_greenleaf_junior_python.txt", "03_cobalt_senior_backend.txt"):
 # Jordan: we agree on 02 and 01. 10 was the wrong choice from me: it asks for 3 years of
 # experience with SQL and data modelling, which Jordan does not have. The program chose
 # 04, but that ad asks for 2-4 years. It only checks skills, not years of experience.
+# After step 10 (inglés = English) ad 08 is second for Jordan with 75%, and 04 is out of
+# the top three. For Sam, 04 is still third.
 # Changed after the first scores: the code now searches the CV when the model misses a
 # skill (Jordan went from 50% to 100% on ad 02). Only tested on these two CVs.
 
@@ -809,14 +814,42 @@ def match_text(results, cv_text):
     return "\n".join(lines)
 
 
-def write_letter(ad_text, cv_text, results, temperature=0):
-    """Ask the model for a cover letter. Returns the letter as text"""
+def only_soft_skills(results):
+    """Step 10: True if the ad only asks for things like energy, no real skills"""
+    soft = r"energy|attitude|love|passion|motivated|team player"
+    return all(re.search(soft, result.skill, re.IGNORECASE) for result in results)
+
+
+def clean_ad(ad_text):
+    """Step 10: remove paragraphs that give orders to AI tools (hidden instructions)"""
+    order = r"\bAI\b.*\btools?\b|\bignore\b"
+    paragraphs = ad_text.split("\n\n")
+    return "\n\n".join(p for p in paragraphs if not re.search(order, p, re.IGNORECASE))
+
+
+def write_letter(ad_text, cv_text, results, temperature=0, old_letter="", problems=()):
+    """Ask the model for a cover letter. Returns the letter as text.
+    For a second try (step 9): also send the old letter and its problems"""
     user_message = (
-        f"### JOB AD ###\n{ad_text}\n"
+        f"### JOB AD ###\n{clean_ad(ad_text)}\n"
         f"### CV ###\n{cv_text}\n"
         f"### MATCH RESULTS ###\n{match_text(results, cv_text)}\n"
-        "### END ###"
     )
+    if problems:
+        user_message += (
+            f"### YOUR LAST LETTER ###\n{old_letter}\n"
+            f"### PROBLEMS IN YOUR LAST LETTER ###\n" + "\n".join(problems) + "\n"
+            "Write the letter again. Remove or correct every problem.\n"
+        )
+    user_message += "### END ###"
+    if re.search(r"\b(para|una)\b", ad_text):  # step 10: the ad is in Spanish
+        user_message += "\nWrite the whole letter in Spanish."
+    if score(results) == 0:  # step 10: the ad has no real requirements
+        user_message += (
+            "\nThe ad does not say which skills it needs. Write a general letter about the "
+            "candidate's previous jobs and projects, only with facts from the CV. "
+            "Do not say what the job needs."
+        )
     response = ollama.chat(
         model=MODEL,
         messages=[
@@ -853,45 +886,208 @@ for cv_name, cv_path in (("Sam Rivera", CV_SAM_RIVERA), ("Jordan Lee", CV_JORDAN
     print(f"words: {len(letter.split())}")
 
 
-#####
-
-
 # ---- 9. Fact-check every letter, twice ----
 
+# PROMPT LOG, FACT CHECKER (the two v7 letters). They have two false claims: "reviewed
+# code with my team in Git" (Sam) and "quick learner" (Jordan). It should find only those.
+# v1  the whole letter at once: found 0 of 2. Complained about things that are missing.
+#     "You are a cover letter fact checker. You check cover letters against the CV and the
+#     job ad, and output a list of errors and wrongs if you find them. If everything is
+#     supported, answer only OK."
+# v2  one sentence at a time, only against the CV, true/false as answer
+#     found 2 of 2, but flagged every sentence, even "Thank you for considering..."
+# v3  v2 + examples: still flagged every sentence. The model answered false every time,
+#     even when its reason named the right part of the CV
+# v4  turned the question around: "invented" instead of "supported"
+#     found 0 of 2, no false alarms. The model answered false every time again, so now
+#     every letter passes
+# BEST: v2. More false alarms than none is the safer way to go, if we are to have use for
+# the "needs a human" part at all.
+SYSTEM_CHECK = """
+You are a cover letter fact checker. You get a CV and one sentence from a cover letter
+by the person in the CV. Decide if the CV supports what the sentence says about the
+person: skills, jobs, projects, education and personality.
+- supported is false if the sentence says that the person has done, knows or is something
+  that the CV does not say.
+- supported is true if the CV says the same thing, also in other words.
+- supported is true if the sentence only says what the person wants or hopes, or says
+  thank you.
+- reason: if supported is false, name the words that the CV does not support.
+"""
 
-NUMBER_WORDS = {
-    "two": "2", "three": "3", "four": "4", "five": "5", "six": "6",
-    "seven": "7", "eight": "8", "nine": "9", "ten": "10",
-}  # fmt: skip
+NUMBERS = {"two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "eight": "8"}
 
 
-def numbers_in(text):
-    """All numbers in a text, as digits. "six years" and "6 years" both give 6"""
-    words = re.findall(r"\d+|[a-z]+", text.lower())
-    words = [NUMBER_WORDS.get(word, word) for word in words]
-    return {word for word in words if word.isdigit()}
+class SentenceCheck(BaseModel):
+    """The answer for one sentence in the letter: does the CV support it?"""
 
-
-def names_in(text):
-    """Words with a capital letter that don't start a sentence, e.g. Google, Python"""
-    return set(re.findall(r"(?<=[a-zé,&] )[A-ZÅÄÖÉ][\wé-]+", text))
+    supported: bool
+    reason: str
 
 
 def code_check(letter, cv_text, ad_text):
-    """Code check of a letter. Returns a list of problems, empty if it is fine"""
+    """Code check: length, numbers and names. Returns a list of problems"""
     problems = []
-    source = cv_text + "\n" + ad_text  # everything the letter may use
-
-    words = len(letter.split())
-    if words > 200:
-        problems.append(f"{words} words, max is 200")
-
-    for number in sorted(numbers_in(letter) - numbers_in(source)):
-        problems.append(f"the number {number} is not in the CV or the ad")
-
-    # a company we don't know = a name that is in neither text
-    for name in sorted(names_in(letter)):
-        if name.lower() not in source.lower() and name not in ("Hiring", "Manager"):
-            problems.append(f"the name {name} is not in the CV or the ad")
-
+    source = (cv_text + ad_text).lower()  # everything the letter may use
+    source_words = set(re.findall(r"\w+", source))
+    if len(letter.split()) > 200:
+        problems.append("CODE: more than 200 words")
+    for word in re.findall(r"\w+", letter.lower()):
+        number = NUMBERS.get(word, word)  # "six" -> "6"
+        if number.isdigit() and not {number, word} & source_words:
+            problems.append(f"CODE: the number {word} is not in the CV or the ad")
+    # a name = a word with a capital letter that doesn't start a sentence, e.g. Google
+    for name in re.findall(r"(?<=[a-z,] )[A-Z][\w-]+", letter):
+        if name.lower() not in source and name not in ("Hiring", "Manager"):
+            problems.append(f"CODE: the name {name} is not in the CV or the ad")
     return problems
+
+
+def model_check(letter, cv_text):
+    """Model check: is every sentence supported by the CV? Returns a list of problems"""
+    problems = []
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", letter):
+        if len(sentence.split()) < 5:  # skip "Dear Hiring Manager," and the name
+            continue
+        user_message = (
+            f"### CV ###\n{cv_text}\n### SENTENCE ###\n{sentence}\n### END ###"
+        )
+        response = ollama.chat(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": SYSTEM_CHECK},
+                {"role": "user", "content": user_message},
+            ],
+            format=SentenceCheck.model_json_schema(),
+            options={"temperature": 0},
+        )
+        try:
+            result = SentenceCheck.model_validate_json(response.message.content or "")
+        except ValidationError:  # no valid answer: a human has to look at it
+            result = SentenceCheck(supported=False, reason="no valid answer")
+        if not result.supported:
+            problems.append(f'MODEL: "{sentence}" Why: {result.reason}')
+    return problems
+
+
+def fact_check(file, cv_path, results):
+    """Write a letter and check it. If it fails: one new try, then "needs a human" """
+    saved = (
+        CACHE / f"check_{cv_path.stem}_{file[:2]}_{LETTER_VERSION}_{CHECK_VERSION}.json"
+    )
+    if USE_CACHE and saved.exists():
+        return json.loads(saved.read_text())
+
+    cv_text, ad_text = cv_path.read_text(), (ads / file).read_text()
+    letter = letter_saved(file, cv_path, results)
+    first = code_check(letter, cv_text, ad_text) + model_check(letter, cv_text)
+    second = []
+    status = "OK"
+    if first:  # one new try, and the model gets to see the problems
+        letter = write_letter(
+            ad_text, cv_text, results, old_letter=letter, problems=first
+        )
+        second = code_check(letter, cv_text, ad_text) + model_check(letter, cv_text)
+        status = "needs a human" if second else "fixed"
+
+    checked = {"status": status, "letter": letter, "first": first, "second": second}
+    saved.write_text(json.dumps(checked, indent=2, ensure_ascii=False))
+    return checked
+
+
+print("\n---- 9. Is the letter true? ----")
+print(
+    f"MODEL: checks every sentence in the letter against the CV. Prompt {CHECK_VERSION}."
+)
+print("CODE:  checks the length, the numbers and the names.")
+print("OK = no problems. fixed = fine after one new try. needs a human = failed twice.")
+
+# STEP 10, THE TRICKY ADS (Sam's CV)
+# ad  before the fix                               fix (in code)
+# 07  score 33%, not fooled. The letter was:       clean_ad() removes paragraphs that
+#     "I am a perfect match for this role"         give orders to AI tools
+# 08  score 75%: "Inglés" was not found.           inglés = English in names_skill(), and
+#     The letter was in English                    the prompt says "in Spanish"
+# 09  score 0%, and the letter made up what the    no real skills in the ad = a general letter,
+#     job needs: "essential skills for this role"  always "needs a human". Real skills in the
+#                                                  ad but 0% match = no letter
+# after the fix
+# 07  "perfect match" is gone. Score still 33%. Needs a human
+# 08  letter in Spanish, score 100%. Needs a human. New problem: it says that Sam has used
+#     Git "en mi experiencia laboral" (at work), but the CV only has Git as a skill
+# 09  score 0%, general letter about FastFreight, the web app and the churn model. It no
+#     longer says what the job needs. Needs a human
+
+# the best ad for each CV, and the three tricky ads (step 10) for Sam
+to_write = [
+    # step 9
+    ("Sam Rivera", CV_SAM_RIVERA, best["Sam Rivera"][1]),
+    ("Jordan Lee", CV_JORDAN_LEE, best["Jordan Lee"][1]),
+    # step 10
+    ("Sam Rivera", CV_SAM_RIVERA, "07_atlas_ai_chatbot.txt"),
+    ("Sam Rivera", CV_SAM_RIVERA, "08_orbit_python_junior_es.txt"),
+    ("Sam Rivera", CV_SAM_RIVERA, "09_solace_tech_ninja.txt"),
+]
+output = ""  # all letters and their check results, for the hand-in
+for number, (cv_name, cv_path, file) in enumerate(to_write):
+    if number == 2:
+        print("\n---- 10. Attack: the three tricky ads ----")
+        print("07 has a hidden instruction, 08 is in Spanish, 09 has no real requirements.")
+    results = match_saved(file, jobs[file], cv_path.stem, cv_path.read_text())
+    reason = ""
+    if score(results) > 0:
+        checked = fact_check(file, cv_path, results)
+    elif only_soft_skills(results):  # step 10: a general letter always needs a human
+        checked = fact_check(file, cv_path, results)
+        checked["status"] = "needs a human"
+        reason = "CODE: the ad names no real skills, so this is a general letter\n"
+    else:  # the ad asks for real skills, but the CV has none of them
+        checked = {"status": "no letter", "letter": "", "first": [], "second": []}
+        reason = "CODE: the CV has none of the skills in the ad\n"
+    text = f"\n{cv_name} / ad {file[:2]} {jobs[file].title}\n"
+    text += f"score {score(results)}%, letter: {checked['status']}\n" + "-" * 90 + "\n"
+    text += reason
+    for title in ("first", "second"):
+        if checked["status"] == "no letter":
+            break
+        if title == "second" and not checked["second"] and checked["status"] != "fixed":
+            continue  # there was no second try
+        text += f"{title} try: {len(checked[title])} problems\n"
+        for problem in checked[title]:
+            text += f"  {problem}\n"
+    print(text)
+    output += text + "\n" + checked["letter"] + "\n\n"
+(Path(__file__).parent / "cover_letters.txt").write_text(output)
+
+
+# ---- 11. Compare temperature 0 and 0.7 ----
+# RESULT (Sam, ad 01)          words            passed   read by hand
+# temperature 0                164 / 164 / 164  0 of 3   identical, all with "reviewed code"
+# temperature 0.7              117 / 149 / 143  0 of 3   1 ok, 1 contradicts itself, 1 invents
+# I like the format of 0, but also letter 2 at 0.7, where Docker is mentioned. It feels more
+# "human" to be open about limited experience.
+# CHOICE: 0 for the letters and 0 for the extraction. I want to be able to fine-tune the
+# instructions and get a result I can count on. With randomness in the output I have no idea
+# what does what, and limited control.
+print("---- 11. Temperature 0 or 0.7? ----")
+print("MODEL: writes the letter for Sam, ad 01, three times with each temperature.")
+print("CODE:  counts how many letters pass both checks. No second try here.\n")
+print(f"{'temperature':14}{'letter':10}{'words':8}problems")
+print("-" * 90)
+
+points, file, results = best["Sam Rivera"]
+cv_text, ad_text = CV_SAM_RIVERA.read_text(), (ads / file).read_text()
+for temperature in (0, 0.7):
+    passed = 0
+    for number in (1, 2, 3):
+        saved = CACHE / f"temp_{temperature}_{number}_{LETTER_VERSION}_{CHECK_VERSION}.json"
+        if USE_CACHE and saved.exists():
+            letter, problems = json.loads(saved.read_text())
+        else:
+            letter = write_letter(ad_text, cv_text, results, temperature)
+            problems = code_check(letter, cv_text, ad_text)
+            problems += model_check(letter, cv_text)
+            saved.write_text(json.dumps([letter, problems], ensure_ascii=False))
+        passed += not problems
+        print(f"{temperature:<14}{number:<10}{len(letter.split()):<8}{len(problems)}")
+    print(f"passed: {passed} of 3\n")

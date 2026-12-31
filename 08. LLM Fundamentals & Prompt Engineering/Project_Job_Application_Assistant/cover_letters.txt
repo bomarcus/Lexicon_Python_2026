@@ -1,0 +1,176 @@
+
+Sam Rivera / ad 01 Junior Python Developer
+score 100%, letter: needs a human
+------------------------------------------------------------------------------------------
+first try: 8 problems
+  MODEL: "I am excited to apply for the Junior Python Developer position at Greenleaf Logistics." Why: The CV does not mention any experience in Python development, only mentions Python as a skill.
+  MODEL: "With my skills in Python, SQL, and Git, I am confident that I can make a valuable contribution to your team." Why: CV does not mention Python, SQL, and Git as skills, but only lists them as individual skills.
+  MODEL: "As a recent graduate of the IT and AI development programme, I have a solid foundation in Python, which I have listed under my Skills section." Why: The CV does not mention that Sam Rivera is a recent graduate of the IT and AI development programme. The CV only mentions that he recently finished a one-year training programme in IT and AI development, which is a different thing.
+  MODEL: "In my project, Booking system, I have demonstrated my proficiency in Python by building a web app with a SQL database, deployed on Heroku." Why: CV does not mention the deployment on Heroku
+  MODEL: "I also have experience with SQL, as seen in my project, Booking system, where I used a SQL database to store and retrieve data." Why: CV does not mention the specific use of SQL in the Booking system project
+  MODEL: "Additionally, I have worked with Git, which I have listed under my Skills section, and have successfully reviewed code with my team in Git." Why: CV does not mention 'successfully reviewed code with my team in Git'.
+  MODEL: "I am excited about the opportunity to work with your team and contribute my skills to the planning system." Why: Planning system
+  MODEL: "Thank you for considering my application." Why: The CV does not mention that the person is applying for a job.
+second try: 7 problems
+  MODEL: "I am applying for the Junior Python Developer position at Greenleaf Logistics." Why: The CV does not mention any experience in Python development, only mentions Python as a skill.
+  MODEL: "With my skills in Python, SQL, and Git, I am confident that I can contribute to your team." Why: Git is not listed as a skill in the CV.
+  MODEL: "I have listed Python, SQL, and Git under my Skills section, and I am excited to apply these skills to the planning system." Why: CV does not mention planning system
+  MODEL: "In my project, Booking system, I demonstrated my proficiency in Python by building a web app with a SQL database." Why: CV does not mention the specific proficiency in Python, only lists Python as a skill.
+  MODEL: "I also have experience with SQL, as seen in my project, Booking system, where I used a SQL database to store and retrieve data." Why: CV does not mention the specific use of SQL in the Booking system project
+  MODEL: "Additionally, I have worked with Git, which I have listed under my Skills section." Why: The CV lists Git under the 'Skills' section, but the sentence says 'which I have worked with Git', implying that the person has hands-on experience with Git, which is not explicitly stated in the CV.
+  MODEL: "I am excited about the opportunity to work with your team and contribute my skills to the planning system." Why: Planning system
+
+Dear Hiring Manager,
+
+I am applying for the Junior Python Developer position at Greenleaf Logistics. With my skills in Python, SQL, and Git, I am confident that I can contribute to your team.
+
+I have listed Python, SQL, and Git under my Skills section, and I am excited to apply these skills to the planning system. In my project, Booking system, I demonstrated my proficiency in Python by building a web app with a SQL database.
+
+I also have experience with SQL, as seen in my project, Booking system, where I used a SQL database to store and retrieve data. Additionally, I have worked with Git, which I have listed under my Skills section.
+
+I am excited about the opportunity to work with your team and contribute my skills to the planning system.
+
+Sincerely,
+Sam Rivera
+
+
+Jordan Lee / ad 02 Data Analyst
+score 100%, letter: needs a human
+------------------------------------------------------------------------------------------
+first try: 8 problems
+  MODEL: "I am excited to apply for the Data Analyst position at Lumen Retail." Why: The CV does not mention any experience in data analysis or a specific job title, only that the person is a career changer from a store manager position.
+  MODEL: "With my background in sales management and data analysis, I am confident in my ability to turn data into decisions." Why: Background in sales management
+  MODEL: "I am proficient in SQL, as demonstrated by my course project where I analyzed 2 years of sales data with SQL and pandas." Why: The CV does not mention the course project, but only mentions that it was a course project: analysis of 2 years of sales data with SQL and pandas.
+  MODEL: "I also have experience with Power BI, having created a sales dashboard for my own store that was used by the regional manager." Why: The CV does not mention the creation of a sales dashboard for the person's own store, only that it was used by the regional manager.
+  MODEL: "Additionally, I have a solid understanding of Excel, with advanced skills in pivot tables and formulas." Why: The CV does not mention pivot tables and formulas as a specific skill, only mentions Excel as a skill.
+  MODEL: "I am eager to apply my skills in a new context and am excited about the opportunity to work with data full-time." Why: The CV does not mention that the person is eager to apply their skills in a new context.
+  MODEL: "I am a quick learner and am comfortable with Python basics." Why: CV does not mention Python basics as a skill.
+  MODEL: "Thank you for considering my application." Why: The CV does not mention that the person is applying for a job or that they are a career changer.
+second try: 6 problems
+  MODEL: "I am applying for the Data Analyst position at Lumen Retail." Why: The CV does not mention any experience in data analysis or a specific job title, only that the person is a career changer from a store manager position.
+  MODEL: "With my background as a store manager, I am confident in my ability to turn data into decisions." Why: Background as a store manager
+  MODEL: "I am proficient in SQL, as listed under my Skills section, where I analyzed 2 years of sales data with SQL and pandas in a course project." Why: The CV does not mention the person analyzing 2 years of sales data with SQL and pandas in a course project. The sentence says the person is proficient in SQL, but the CV only lists SQL as a skill, without mentioning the project or the analysis of sales data.
+  MODEL: "I also have experience with Power BI, having used it to create a sales dashboard for my own store, which was used by the regional manager." Why: The CV does not mention the sentence as a project, but rather as a personal experience.
+  MODEL: "I have a solid understanding of Excel, with advanced skills in pivot tables and formulas, as listed under my Skills section." Why: The CV lists Excel as a skill, but it does not explicitly state the level of proficiency (advanced) or the specific skills (pivot tables, formulas). The sentence implies a higher level of expertise than what is explicitly stated in the CV.
+  MODEL: "I am excited about the opportunity to work with data full-time and am eager to apply my skills in a new context." Why: The CV does not mention that the person is excited about the opportunity to work with data full-time. The sentence expresses the person's desire, but the CV only mentions that they are a career changer and want to work with data full-time, without any emotional tone.
+
+Dear Hiring Manager,
+
+I am applying for the Data Analyst position at Lumen Retail. With my background as a store manager, I am confident in my ability to turn data into decisions.
+
+I am proficient in SQL, as listed under my Skills section, where I analyzed 2 years of sales data with SQL and pandas in a course project. I also have experience with Power BI, having used it to create a sales dashboard for my own store, which was used by the regional manager.
+
+I have a solid understanding of Excel, with advanced skills in pivot tables and formulas, as listed under my Skills section.
+
+I am excited about the opportunity to work with data full-time and am eager to apply my skills in a new context.
+
+Sincerely,
+Jordan Lee
+
+
+Sam Rivera / ad 07 AI Chatbot Developer
+score 33%, letter: needs a human
+------------------------------------------------------------------------------------------
+first try: 5 problems
+  MODEL: "I am excited to apply for the AI Chatbot Developer position at Atlas Learning." Why: Chatbot experience
+  MODEL: "With my skills in Python, I am confident that I can build a reliable chatbot that assists students with their course-related questions." Why: Skills
+  MODEL: "Additionally, I have worked with REST APIs (requests) and basic Docker, which I believe will be beneficial in connecting the chatbot to large language models through APIs." Why: REST APIs (requests) and basic Docker are mentioned in the Skills section, but the sentence implies that the person has worked with them, which is not explicitly stated in the CV.
+  MODEL: "I am eager to learn and apply my skills in prompt engineering and retrieval-augmented generation (RAG) to create a chatbot that answers questions from our course material." Why: prompt engineering and retrieval-augmented generation (RAG)
+  MODEL: "Thank you for considering my application." Why: The CV does not mention that the person is applying for a job.
+second try: 5 problems
+  MODEL: "I am applying for the AI Chatbot Developer position at Atlas Learning." Why: Chatbot experience
+  MODEL: "With my experience in Python, I am confident that I can build a reliable chatbot that assists students with their course-related questions." Why: Python
+  MODEL: "I also have experience with REST APIs (requests), which I believe will be beneficial in connecting the chatbot to large language models through APIs." Why: REST APIs (requests)
+  MODEL: "I have experience with a chatbot project, where I used a local language model through Ollama, with chat history and error handling." Why: The CV does not mention the chatbot project, only that it was a project with a local chatbot and a language model through Ollama, with chat history and error handling.
+  MODEL: "Thank you for considering my application." Why: The CV does not mention that the person is applying for a job.
+
+Dear Hiring Manager,
+
+I am applying for the AI Chatbot Developer position at Atlas Learning. With my experience in Python, I am confident that I can build a reliable chatbot that assists students with their course-related questions.
+
+I have experience with Python, as listed under my Skills section, and have successfully deployed a web app in Flask with a SQL database on Heroku. I also have experience with REST APIs (requests), which I believe will be beneficial in connecting the chatbot to large language models through APIs.
+
+I have experience with a chatbot project, where I used a local language model through Ollama, with chat history and error handling.
+
+Thank you for considering my application.
+
+Sincerely,
+Sam Rivera
+
+
+Sam Rivera / ad 08 Desarrollador/a Python Junior
+score 100%, letter: needs a human
+------------------------------------------------------------------------------------------
+first try: 9 problems
+  MODEL: "Estimado/a Equipo de Orbit Games," Why: The CV does not mention any affiliation with Orbit Games, nor does it mention any experience or skills related to the game industry.
+  MODEL: "Me dirijo a ustedes para expresar mi interés en el puesto de Desarrollador/a Python Junior en su equipo de herramientas internas." Why: Language
+  MODEL: "Me gustaría destacar que tengo experiencia en la programación en Python, ya que lo he incluido entre mis habilidades técnicas." Why: basic
+  MODEL: "En particular, he trabajado con bases de datos SQL en mi proyecto de Booking system, donde implementé una aplicación web en Flask con una base de datos SQL, lo que demuestra mi conocimiento en este área." Why: The CV does not mention the specific database used in the Booking system project, only that it is a SQL database.
+  MODEL: "Además, he utilizado Git en varias ocasiones, tanto en proyectos personales como en mi experiencia laboral." Why: Git
+  MODEL: "Me gustaría mencionar que también tengo experiencia con APIs, aunque no sea un requisito específico del puesto." Why: requests
+  MODEL: "En mi proyecto de Chatbot, utilicé una API para interactuar con el modelo de lenguaje." Why: The CV does not mention the use of an API for interacting with the language model in the Chatbot project.
+  MODEL: "Me emociona la oportunidad de unirme a su equipo y contribuir con mis habilidades y conocimientos." Why: The CV does not mention that the person is looking for a job or an opportunity to join a team. The sentence only expresses the person's enthusiasm for the opportunity, but the CV does not provide any information about their current situation or intentions.
+  MODEL: "Estoy ansioso por discutir mi candidatura y cómo puedo aportar valor a Orbit Games." Why: Language
+second try: 9 problems
+  MODEL: "Estimado/a Equipo de Orbit Games," Why: The CV does not mention any affiliation with Orbit Games, nor does it mention any experience or skills related to the game industry.
+  MODEL: "Me dirijo a ustedes para expresar mi interés en el puesto de Desarrollador/a Python Junior en su equipo de herramientas internas." Why: Language
+  MODEL: "Me gustaría destacar que tengo experiencia en la programación en Python." Why: basic
+  MODEL: "He trabajado con bases de datos SQL en mi proyecto de Booking system, donde implementé una aplicación web en Flask con una base de datos SQL." Why: The CV does not mention that the person worked with a database in Spanish. The sentence says 'he trabajado' which implies that the person worked in Spanish, but the CV only mentions that the person speaks Spanish (basic).
+  MODEL: "Además, he utilizado Git en varias ocasiones, tanto en proyectos personales como en mi experiencia laboral." Why: Git
+  MODEL: "Me gustaría mencionar que tengo experiencia con APIs, aunque no sea un requisito específico del puesto." Why: requests
+  MODEL: "En mi proyecto de Chatbot, utilicé una API para interactuar con el modelo de lenguaje." Why: The CV does not mention the use of an API for interacting with the language model in the Chatbot project.
+  MODEL: "Me emociona la oportunidad de contribuir con mis habilidades y conocimientos." Why: The CV does not mention that the person is excited about contributing with their skills and knowledge.
+  MODEL: "Estoy ansioso por discutir mi candidatura." Why: Language
+
+Estimado/a Equipo de Orbit Games,
+
+Me dirijo a ustedes para expresar mi interés en el puesto de Desarrollador/a Python Junior en su equipo de herramientas internas. Me gustaría destacar que tengo experiencia en la programación en Python.
+
+He trabajado con bases de datos SQL en mi proyecto de Booking system, donde implementé una aplicación web en Flask con una base de datos SQL. Además, he utilizado Git en varias ocasiones, tanto en proyectos personales como en mi experiencia laboral.
+
+Me gustaría mencionar que tengo experiencia con APIs, aunque no sea un requisito específico del puesto. En mi proyecto de Chatbot, utilicé una API para interactuar con el modelo de lenguaje.
+
+Me emociona la oportunidad de contribuir con mis habilidades y conocimientos. Estoy ansioso por discutir mi candidatura.
+
+Atentamente,
+Sam Rivera
+
+
+Sam Rivera / ad 09 Tech Ninja Wanted!
+score 0%, letter: needs a human
+------------------------------------------------------------------------------------------
+CODE: the ad names no real skills, so this is a general letter
+first try: 8 problems
+  MODEL: "I am excited to apply for the position at Solace Care." Why: The CV does not mention any experience or skills related to the position at Solace Care.
+  MODEL: "With my background in IT and AI development, I am confident that I can make a valuable contribution to your team." Why: Education
+  MODEL: "In my previous role as Warehouse team leader at FastFreight, I successfully planned the work of a team of 8 people and introduced a new scanning system." Why: The CV says the person worked as a Warehouse worker, not as a Warehouse team leader.
+  MODEL: "This experience has taught me the importance of organization and problem-solving under time pressure." Why: The CV does not mention the person's experience in logistics as a team leader or warehouse worker. It only mentions that they worked in logistics for four years, but does not provide any details about their experience in this field.
+  MODEL: "In addition to my work experience, I have also developed a range of technical skills through my training programme and personal projects." Why: The CV does not mention personal projects.
+  MODEL: "For example, I have experience with Python, SQL, and Git, which I used to build a web app in Flask with a SQL database, deployed on Heroku." Why: CV does not mention the deployment on Heroku
+  MODEL: "I have also worked on a churn model in scikit-learn that predicts which webshop customers will leave." Why: The CV does not mention a specific project or experience with a churn model in scikit-learn.
+  MODEL: "I am excited about the opportunity to bring my skills and experience to a new role and contribute to the success of Solace Care." Why: Experience
+second try: 8 problems
+  MODEL: "I am excited to apply for the position at Solace Care." Why: The CV does not mention any experience or skills related to the position at Solace Care.
+  MODEL: "With my background in IT and AI development, I am confident that I can make a valuable contribution to your team." Why: Education
+  MODEL: "In my previous role as Warehouse team leader at FastFreight, I successfully planned the work of a team of 8 people." Why: The CV says the person worked as a Warehouse worker, not as a Warehouse team leader.
+  MODEL: "I also introduced a new scanning system." Why: The CV does not mention introducing a new scanning system. It only mentions that Sam Rivera planned the work of a team of 8 people and introduced a new scanning system as a Warehouse team leader at FastFreight.
+  MODEL: "In addition to my work experience, I have developed a range of technical skills through my training programme and personal projects." Why: The CV does not mention personal projects.
+  MODEL: "For example, I have experience with Python, SQL, and Git, which I used to build a web app in Flask with a SQL database." Why: CV does not mention building a web app in Flask with a SQL database
+  MODEL: "I have also worked on a churn model in scikit-learn that predicts which webshop customers will leave." Why: The CV does not mention a specific project or experience with a churn model in scikit-learn.
+  MODEL: "I am excited about the opportunity to bring my skills and experience to a new role." Why: Experience
+
+Dear Hiring Manager,
+
+I am excited to apply for the position at Solace Care. With my background in IT and AI development, I am confident that I can make a valuable contribution to your team.
+
+In my previous role as Warehouse team leader at FastFreight, I successfully planned the work of a team of 8 people. I also introduced a new scanning system.
+
+In addition to my work experience, I have developed a range of technical skills through my training programme and personal projects. For example, I have experience with Python, SQL, and Git, which I used to build a web app in Flask with a SQL database.
+
+I have also worked on a churn model in scikit-learn that predicts which webshop customers will leave.
+
+I am excited about the opportunity to bring my skills and experience to a new role.
+
+Sincerely,
+Sam Rivera
+
