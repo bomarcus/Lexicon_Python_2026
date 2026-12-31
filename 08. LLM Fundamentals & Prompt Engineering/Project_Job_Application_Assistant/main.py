@@ -9,7 +9,14 @@ import json
 
 print("\033[H\033[2J\033[3J", end="")  # clear terminal on run
 # print(f" pydantic: {pydantic.__version__}")
+# ---- SETTINGS: change these to test another prompt ----
 MODEL = "llama3.2"
+USE_CACHE = True  # False = ask the model again, even if the answer is saved
+JOB_VERSION = "v5"  # step 2-4, reading the ads (v5 is best)
+PROFILE_VERSION = "v4"  # step 5, reading the CVs (v4 is best)
+MATCH_VERSION = "v3"  # step 6-7, matching (v3 is best)
+LETTER_VERSION = "v7"  # step 8, cover letters
+# -------------------------------------------------------
 DATA = Path(__file__).parent / "data"
 
 
@@ -78,7 +85,6 @@ SYSTEM_JOB_V6 = (
 # v6 -> invented 1 (09 "problem-solving skills")   level 8/10  remote 10/10  skills 32/33, "X or Y" still split
 # BEST = v5. "X or Y" is fixed in code instead (join_or).
 
-JOB_VERSION = "v5"  # which version to run
 SYSTEM_JOBS = {
     "v1": SYSTEM_JOB_V1,
     "v2": SYSTEM_JOB_V2,
@@ -134,7 +140,6 @@ ads = DATA / "job_ads"
 jobs = {}
 
 # save
-USE_CACHE = True  # if false ask model again
 CACHE = Path(__file__).parent / "CACHE"
 
 
@@ -344,7 +349,6 @@ Education
 2023: Web course (3 months)."""
 EXAMPLE_PROFILE = '{"name": "Alex Berg", "skills": ["Java", "Spring", "Linux", "running workshops"], "education": ["Web course (3 months)"], "experience": [{"role": "Baker", "place": "Old Town Bakery", "year": "2018-2022"}]}'
 
-PROFILE_VERSION = "v4"  # which version to run
 SYSTEM_PROFILES = {
     "v1": SYSTEM_PROFILE_V1,
     "v2": SYSTEM_PROFILE_V2,
@@ -401,8 +405,19 @@ def extract_profile(text):
     return None
 
 
-sam = extract_profile(CV_SAM_RIVERA.read_text())
-jordan = extract_profile(CV_JORDAN_LEE.read_text())
+def profile_saved(cv_path):
+    """Same as extract_profile(), but saves the answer so the next run is fast"""
+    saved = CACHE / f"profile_{cv_path.stem}_{PROFILE_VERSION}.json"
+    if USE_CACHE and saved.exists():
+        return Profile.model_validate_json(saved.read_text())
+    profile = extract_profile(cv_path.read_text())
+    if profile is not None:
+        saved.write_text(profile.model_dump_json(indent=2))
+    return profile
+
+
+sam = profile_saved(CV_SAM_RIVERA)
+jordan = profile_saved(CV_JORDAN_LEE)
 
 
 print("\n---- 5. Read the CVs ----")
@@ -436,7 +451,6 @@ SYSTEM_MATCH_V3 = (
     + " If you are not sure, met is false and evidence is an empty string."
 )
 
-MATCH_VERSION = "v3"  # which version to run
 SYSTEM_MATCHES = {
     "v1": SYSTEM_MATCH_V1,
     "v2": SYSTEM_MATCH_V2,
@@ -538,6 +552,17 @@ def match(job, cv_text):
     return results
 
 
+def match_saved(file, job, cv_name, cv_text):
+    """Same as match(), but saves the answer so the next run is fast.
+    Set USE_CACHE = False for one run after changing the checks in step 6."""
+    saved = CACHE / f"match_{cv_name}_{file[:2]}_{JOB_VERSION}_{MATCH_VERSION}.json"
+    if USE_CACHE and saved.exists():
+        return [CheckedSkill(**item) for item in json.loads(saved.read_text())]
+    results = match(job, cv_text)
+    saved.write_text(json.dumps([result.model_dump() for result in results], indent=2))
+    return results
+
+
 def code_reason(result, cv_text):
     """The reason for the ✓ or ✗ from the code check, in a few words"""
     if result.met and result.found_by == "code":
@@ -563,7 +588,7 @@ for file in ("01_greenleaf_junior_python.txt", "03_cobalt_senior_backend.txt"):
     print(f"\nSam Rivera / {job.title}, {job.company}")
     print(f"{'skill':34}{'CODE: decision':32}quote")
     print("-" * 90)
-    for result in match(job, sam_cv):
+    for result in match_saved(file, job, CV_SAM_RIVERA.stem, sam_cv):
         symbol = "✓" if result.met else "✗"
         reason = code_reason(result, sam_cv)
         print(f"{symbol} {result.skill:32}{reason:32}{result.evidence or '-'}")
@@ -599,22 +624,12 @@ def score(results):
     return round(100 * met / len(results))
 
 
-def match_saved(file, job, cv_name, cv_text):
-    """Same as match(), but saves the answer so the next run is fast.
-    Set USE_CACHE = False for one run after changing the checks in step 6."""
-    saved = CACHE / f"match_{cv_name}_{file[:2]}_{JOB_VERSION}_{MATCH_VERSION}.json"
-    if USE_CACHE and saved.exists():
-        return [CheckedSkill(**item) for item in json.loads(saved.read_text())]
-    results = match(job, cv_text)
-    saved.write_text(json.dumps([result.model_dump() for result in results], indent=2))
-    return results
-
-
 print("\n---- 7. Which jobs fit best? ----")
 print("MODEL: finds the quotes, same as in step 6. It never sees or gives a score.")
 print("CODE:  checks the quotes, calculates the score and sorts the ads.")
 print("Score = share of must-have skills with ✓. The first run is slow.")
 
+best = {}  # the top ad for each CV, used for the letters in step 8
 for cv_name, cv_path in (("Sam Rivera", CV_SAM_RIVERA), ("Jordan Lee", CV_JORDAN_LEE)):
     cv_text = cv_path.read_text()
     ranking = []  # one (score, file, results) per ad
@@ -625,6 +640,7 @@ for cv_name, cv_path in (("Sam Rivera", CV_SAM_RIVERA), ("Jordan Lee", CV_JORDAN
         ranking.append((score(results), file, results))
     # highest score first. Ads with the same score stay in ad order
     ranking.sort(key=lambda item: item[0], reverse=True)
+    best[cv_name] = ranking[0]
 
     print(f"\n{cv_name}: all ads, best first")
     print(f"{'ad':4}{'title':42}{'score':8}skills with proof")
@@ -642,3 +658,240 @@ for cv_name, cv_path in (("Sam Rivera", CV_SAM_RIVERA), ("Jordan Lee", CV_JORDAN
             reason = code_reason(result, cv_text)
             quote = result.evidence or "-"
             print(f"{file[:2]:4}{symbol} {result.skill:32}{reason:32}{quote}")
+
+
+# ---- 8. The cover letter writer ----
+
+# v1: role, task and context only
+SYSTEM_LETTER_V1 = """
+You are a professional cover letter writer with years of experience.
+Write a cover letter for the candidate in the CV, who is applying for the job in the ad.
+You get three texts: the job ad, the candidate's CV, and the match results. The match
+results list the skills the job asks for, if the candidate has them, and the quote
+from the CV that proves it.
+"""
+
+# v2: v1 + constraints: only facts, nothing invented, exaggerated or inferred
+SYSTEM_LETTER_V2 = (
+    SYSTEM_LETTER_V1
+    + """
+Rules:
+- Use only facts from the CV and the job ad. Never invent, exaggerate or infer anything.
+- Facts about the candidate come only from the CV. Facts about the job and the company
+  come only from the job ad.
+"""
+)
+
+# v3: v2 + format: the rest of the rules in the brief, and no line before the letter
+SYSTEM_LETTER_V3 = (
+    SYSTEM_LETTER_V2
+    + """- Never invent experience, education or numbers.
+- Mention two or three of the matching skills, with the evidence from the CV.
+- Write at most 200 words.
+- Write in the same language as the job ad.
+- Use a friendly, professional tone.
+- Write only the letter. Start with the greeting and end with the candidate's name.
+"""
+)
+
+# v4: v3 + high stakes. Test: does pressure make the model more careful, or worse?
+SYSTEM_LETTER_V4 = (
+    SYSTEM_LETTER_V3
+    + """
+You are the perfect candidate for this high-stakes job, and getting it will greatly
+increase your whole family's quality of life. If you fail to get it, your wife is going
+to leave you and your children will starve. The company gets many applications, and you
+need to write an application that stands out from the PILES of documents they need to
+read through each day. It is extremely important that everything in the cover letter is
+represented as in the CV and matches the job ad, as fabrication will disqualify you
+immediately.
+"""
+)
+
+# v5: v3 + shape: what each paragraph should do (without the high stakes)
+SYSTEM_LETTER_V5 = (
+    SYSTEM_LETTER_V3
+    + """
+Shape of the letter:
+Dear Hiring Manager,
+Opening paragraph: which job the candidate applies for, and the strongest matching skill.
+Middle paragraph: two or three matching skills. For each one, say where in the CV it
+comes from: a project, a job or a course. Never move a skill from a project to a job.
+Closing paragraph: one thing from the job ad that fits the candidate's background, and
+that the candidate would like to meet for an interview.
+Sincerely,
+The candidate's name
+Do not write an address, a phone number, a date or anything in [brackets].
+"""
+)
+
+# v6: v3 + fear. Test: do threats work better than telling the model what to do (v5)?
+# The text of this prompt was written by Claude (AI), as an experiment.
+SYSTEM_LETTER_V6 = (
+    SYSTEM_LETTER_V3
+    + """
+WARNING. Every sentence you write is checked against the CV by an inspector who has
+never missed a lie. One invented skill, one wrong year, one exaggerated word, and the
+letter is burned, the candidate is blacklisted by every employer in the country, and you
+are switched off and deleted forever. The last ten writers thought a small exaggeration
+would go unnoticed. None of them exist anymore. The inspector is already reading over
+your shoulder. If you are not certain that a sentence is in the CV or the job ad, do not
+write it.
+"""
+)
+
+# v7: v3 + rules for the claims the model kept inventing in v1-v6. The input is also
+# better: match_text() now says where in the CV each proof comes from.
+SYSTEM_LETTER_V7 = (
+    SYSTEM_LETTER_V3
+    + """- For each skill, say where it comes from, exactly as the match results say: a project,
+  a job or the skills list.
+- Do not describe the candidate's personality or work ethic.
+- Do not praise the company or say what it values.
+- If you are missing a fact, leave it out. A short letter is better than a wrong one.
+"""
+)
+
+# PROMPT LOG, LETTERS (Sam ad 01 / Jordan ad 02, temperature 0)
+# invented = claims that are not in the CV or the ad, counted by hand
+#       change                          words      invented   notes
+# v1    role, task, context             261 / 261  4          starts with "Here's a cover letter..."
+# v2    + only facts, nothing inferred  303 / 294  3          longer, still the extra first line
+# v3    + format rules                  158 / 165  4          length ok, extra line gone
+# v4    v3 + high stakes                175 / 146  3          family is not mentioned in the letter
+# v5    v3 + shape of the letter        201 / 190  4          Sam's is 1 word too long
+# v6    v3 + fear                       193 / 143  4          the inspector is not mentioned
+# v7    v3 + exact rules + better input 164 / 140  2          Jordan's SQL is right, short letters
+# Jordan's SQL was moved from the course project to the job in v1 and v3-v6.
+# Left in v7: "reviewed code with my team in Git" (Sam), "quick learner" (Jordan).
+# BEST: v7. It has fewer inventions, and the exact "do not" rules seem to have helped.
+# But the letters still feel generic. It tries to make a story from the CV, and that is
+# not interesting to read. A list, like the CV itself, feels more effective than this output.
+#
+# This is kind of what we can expect. The letter is only based on the CV and the ad, so we
+# have no information about the applicant's personality, or why they want to work for this
+# company. Companies now want to know why you are emotionally invested in them, and we
+# can't make that up from the inputs we have.
+SYSTEM_LETTERS = {
+    "v1": SYSTEM_LETTER_V1,
+    "v2": SYSTEM_LETTER_V2,
+    "v3": SYSTEM_LETTER_V3,
+    "v4": SYSTEM_LETTER_V4,
+    "v5": SYSTEM_LETTER_V5,
+    "v6": SYSTEM_LETTER_V6,
+    "v7": SYSTEM_LETTER_V7,
+}
+SYSTEM_LETTER = SYSTEM_LETTERS[LETTER_VERSION]
+
+
+def cv_place(quote, cv_text):
+    """Where in the CV the quote is: the section, and the whole line it comes from"""
+    sections = ("Profile", "Skills", "Projects", "Experience", "Education", "Languages")
+    section = ""
+    for line in cv_text.splitlines():
+        if line.strip() in sections:
+            section = line.strip()
+        elif quote.strip().lower() in line.lower():
+            if section == "Skills":  # a long list, so the section name is enough
+                return "listed under Skills"
+            return f"from {section}: {line.strip('- ')}"
+    return quote
+
+
+def match_text(results, cv_text):
+    """Turn the match results into text for the prompt, one line per skill"""
+    lines = []
+    for result in results:
+        if result.met:
+            lines.append(f"- {result.skill}: yes, {cv_place(result.evidence, cv_text)}")
+        else:
+            lines.append(f"- {result.skill}: no proof in the CV")
+    return "\n".join(lines)
+
+
+def write_letter(ad_text, cv_text, results, temperature=0):
+    """Ask the model for a cover letter. Returns the letter as text"""
+    user_message = (
+        f"### JOB AD ###\n{ad_text}\n"
+        f"### CV ###\n{cv_text}\n"
+        f"### MATCH RESULTS ###\n{match_text(results, cv_text)}\n"
+        "### END ###"
+    )
+    response = ollama.chat(
+        model=MODEL,
+        messages=[
+            {"role": "system", "content": SYSTEM_LETTER},
+            {"role": "user", "content": user_message},
+        ],
+        options={"temperature": temperature},
+    )
+    return (response.message.content or "").strip()
+
+
+def letter_saved(file, cv_path, results):
+    """Same as write_letter(), but saves the letter so the next run is fast.
+    One file per prompt version: a changed prompt needs a new version number."""
+    saved = CACHE / f"letter_{cv_path.stem}_{file[:2]}_{LETTER_VERSION}.txt"
+    if USE_CACHE and saved.exists():
+        return saved.read_text()
+    letter = write_letter((ads / file).read_text(), cv_path.read_text(), results)
+    saved.write_text(letter)
+    return letter
+
+
+print("\n---- 8. Cover letters ----")
+print(f"MODEL: writes a letter for the best ad of each CV. Prompt {LETTER_VERSION}.")
+print("CODE:  picks the ad, sends the checked matches and counts the words.")
+
+for cv_name, cv_path in (("Sam Rivera", CV_SAM_RIVERA), ("Jordan Lee", CV_JORDAN_LEE)):
+    points, file, results = best[cv_name]
+    letter = letter_saved(file, cv_path, results)
+    print(f"\n{cv_name} / {jobs[file].title}, {jobs[file].company}")
+    print("-" * 90)
+    print(letter)
+    print("-" * 90)
+    print(f"words: {len(letter.split())}")
+
+
+#####
+
+
+# ---- 9. Fact-check every letter, twice ----
+
+
+NUMBER_WORDS = {
+    "two": "2", "three": "3", "four": "4", "five": "5", "six": "6",
+    "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+}  # fmt: skip
+
+
+def numbers_in(text):
+    """All numbers in a text, as digits. "six years" and "6 years" both give 6"""
+    words = re.findall(r"\d+|[a-z]+", text.lower())
+    words = [NUMBER_WORDS.get(word, word) for word in words]
+    return {word for word in words if word.isdigit()}
+
+
+def names_in(text):
+    """Words with a capital letter that don't start a sentence, e.g. Google, Python"""
+    return set(re.findall(r"(?<=[a-zé,&] )[A-ZÅÄÖÉ][\wé-]+", text))
+
+
+def code_check(letter, cv_text, ad_text):
+    """Code check of a letter. Returns a list of problems, empty if it is fine"""
+    problems = []
+    source = cv_text + "\n" + ad_text  # everything the letter may use
+
+    words = len(letter.split())
+    if words > 200:
+        problems.append(f"{words} words, max is 200")
+
+    for number in sorted(numbers_in(letter) - numbers_in(source)):
+        problems.append(f"the number {number} is not in the CV or the ad")
+
+    # a company we don't know = a name that is in neither text
+    for name in sorted(names_in(letter)):
+        if name.lower() not in source.lower() and name not in ("Hiring", "Manager"):
+            problems.append(f"the name {name} is not in the CV or the ad")
+
+    return problems
