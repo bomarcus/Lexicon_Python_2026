@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 import pandas as pd
 import re
+import json
 
 print("\033[H\033[2J\033[3J", end="")  # clear terminal on run
 # print(f" pydantic: {pydantic.__version__}")
@@ -138,13 +139,15 @@ CACHE = Path(__file__).parent / "CACHE"
 
 
 print("JOB APPLICATION ASSISTANT")
-print(
-    "Reads 10 job ads and 2 CVs, and matches them. The model answers, the code checks."
-)
+print("Reads 10 job ads and 2 CVs, and matches them.")
+print(f"MODEL = {MODEL} did this. CODE = our Python did this.")
 
 print("\n---- 1-2. Read the job ads ----")
 print(
-    f"{MODEL} turns each ad into fixed fields (title, level, skills...). Prompt {JOB_VERSION}."
+    f"MODEL: turns each ad into fixed fields (title, level, skills...). Prompt {JOB_VERSION}."
+)
+print(
+    "CODE:  checks that the fields are valid, and keeps only skills that are in the ad."
 )
 print("✓ = the ad was read, ✗ = the model failed twice.\n")
 print(f"{'ad':4}{'title':42}company")
@@ -237,7 +240,8 @@ for row in labels.itertuples():
     )
 
 print("\n---- 3. How often is the model right? ----")
-print("Each ad is compared with the right answers in job_labels.csv.")
+print("MODEL: gave the level, remote and skills.")
+print("CODE:  compares them with the right answers in job_labels.csv.")
 print(
     "✓ = same as the label, ✗ = wrong. skills = must-have skills found / in the label.\n"
 )
@@ -254,7 +258,8 @@ print(
 
 # ---- 4. Don't invent ----
 print("\n---- 4. Does the model make things up? ----")
-print("Counts salaries, deadlines and skills that are not in the ad. Goal: 0.")
+print("MODEL: gave the salary, deadline and skills.")
+print("CODE:  counts the ones that are not in the ad. Goal: 0.")
 print("✓ = nothing made up, ✗ = made up (shows what).\n")
 print(f"{'ad':4}{'salary':26}{'deadline':22}skills")
 print("-" * 90)
@@ -401,8 +406,8 @@ jordan = extract_profile(CV_JORDAN_LEE.read_text())
 
 
 print("\n---- 5. Read the CVs ----")
-print(f"The model turns each CV into a profile. Prompt {PROFILE_VERSION}.")
-print("The numbers show how many items it found.\n")
+print(f"MODEL: turns each CV into a profile. Prompt {PROFILE_VERSION}.")
+print("CODE:  checks that the profile is valid, and counts the items.\n")
 print(f"{'cv':30}{'skills':12}{'education':14}jobs")
 print("-" * 90)
 for profile in (sam, jordan):
@@ -448,6 +453,12 @@ class MatchSkill(BaseModel):
     evidence: str
 
 
+class CheckedSkill(MatchSkill):
+    """A MatchSkill after the code check. found_by = who found the proof"""
+
+    found_by: str = "model"
+
+
 def match_skill(skill, cv_text):
     """Ask the model if the CV shows one skill, e.g. "Python". Returns a MatchSkill"""
     messages = [{"role": "system", "content": SYSTEM_MATCH}]
@@ -483,15 +494,37 @@ def names_skill(skill, evidence):
     return False
 
 
-def check_evidence(result, cv_text):
-    """Code check: met only counts if the quote is really in the CV"""
+def find_in_cv(skill, cv_text):
+    """The first CV line that names the skill, or an empty string"""
+    for line in cv_text.splitlines():
+        if names_skill(skill, line):
+            return line.strip()
+    return ""
 
+
+# Why the code also searches: the model missed skills that are in the CV. For Jordan
+# and Excel it quoted "pivot tables, formulas", without the word Excel, so the code
+# said no. Jordan got 50% on ad 02 with all four skills in the CV.
+# Weakness: a line like "no experience with Java" would count as proof for Java.
+def check_evidence(result, cv_text):
+    """Code check: is the model's quote real proof? If not, search the CV with code"""
+    checked = CheckedSkill(**result.model_dump())
+
+    # 1. the model's quote must be in the CV and name the skill
     named = names_skill(result.skill, result.evidence)
     found = result.evidence != "" and result.evidence.lower() in cv_text.lower()
+    if result.met and found and named:
+        return checked
 
-    if result.met and not (found and named):
-        result.met = False
-    return result
+    # 2. the quote was not good enough: look for the skill in the CV ourselves
+    line = find_in_cv(result.skill, cv_text)
+    if line:
+        checked.met = True
+        checked.evidence = line
+        checked.found_by = "code"
+    else:
+        checked.met = False
+    return checked
 
 
 def match(job, cv_text):
@@ -505,24 +538,107 @@ def match(job, cv_text):
     return results
 
 
+def code_reason(result, cv_text):
+    """The reason for the ✓ or ✗ from the code check, in a few words"""
+    if result.met and result.found_by == "code":
+        return "model missed it, CODE found it"
+    if result.met:
+        return "model's quote is ok"
+    if result.evidence == "":
+        return "no quote"
+    if result.evidence.lower() not in cv_text.lower():
+        return "quote is not in the CV"
+    return "quote doesn't name the skill"
+
+
 print("\n---- 6. Does the CV show the skill? ----")
-print("The model must give a quote from the CV as proof. The code says no if the quote")
-print("is not in the CV, or does not name the skill.")
-print("✓ = the CV shows it, ✗ = no proof.")
+print(f"MODEL: finds a quote in the CV for each skill. Prompt {MATCH_VERSION}.")
+print("CODE:  decides ✓ or ✗. The quote must be in the CV and name the skill.")
+print("       If the quote is not good enough, the code searches the CV itself.")
 sam_cv = CV_SAM_RIVERA.read_text()
 
 # test on two ads: 01 fits Sam (should be ✓), 03 does not (should be ✗)
 for file in ("01_greenleaf_junior_python.txt", "03_cobalt_senior_backend.txt"):
     job = jobs[file]
     print(f"\nSam Rivera / {job.title}, {job.company}")
-    print(f"{'skill':34}why")
+    print(f"{'skill':34}{'CODE: decision':32}quote")
     print("-" * 90)
     for result in match(job, sam_cv):
-        if result.met:
-            reason = f"proof: {result.evidence}"
-        elif result.evidence:  # the model gave a quote, but the code did not accept it
-            reason = f"code rejected the quote: {result.evidence}"
-        else:
-            reason = "the model found nothing in the CV"
         symbol = "✓" if result.met else "✗"
-        print(f"{symbol} {result.skill:32}{reason}")
+        reason = code_reason(result, sam_cv)
+        print(f"{symbol} {result.skill:32}{reason:32}{result.evidence or '-'}")
+
+
+# ---- 7. The score is calculated by code ----
+
+# RANKING WITHOUT THE PROGRAM (made before looking at the scores, to compare with)
+# Sam:    1. ad 01  junior job that fits a junior, has Python, SQL and Git
+#         2. ad 08  has Python, SQL, Git and English. The ad doesn't ask for Spanish,
+#                   but it is written in Spanish, so some Spanish probably helps
+#         3. ad 07  similar experience: built a chatbot with a language model
+# Jordan: 1. ad 02  knows SQL, Excel, Power BI and Python
+#         2. ad 10  BI job, knows SQL and Power BI
+#         3. ad 01  changing careers, so a junior job could fit
+#
+# COMPARISON WITH THE PROGRAM
+# Sam: we agree on 01 and 08. I chose 07 because I read between the lines: the CV shows
+# similar techniques, even though the API experience is different. The program only
+# looks for the exact skill name, so 07 got 33% and it chose 04 instead.
+# Jordan: we agree on 02 and 01. 10 was the wrong choice from me: it asks for 3 years of
+# experience with SQL and data modelling, which Jordan does not have. The program chose
+# 04, but that ad asks for 2-4 years. It only checks skills, not years of experience.
+# Changed after the first scores: the code now searches the CV when the model misses a
+# skill (Jordan went from 50% to 100% on ad 02). Only tested on these two CVs.
+
+
+def score(results):
+    """calculate total score and show in percent"""
+    if not results:
+        return 0
+    met = sum(result.met for result in results)
+    return round(100 * met / len(results))
+
+
+def match_saved(file, job, cv_name, cv_text):
+    """Same as match(), but saves the answer so the next run is fast.
+    Set USE_CACHE = False for one run after changing the checks in step 6."""
+    saved = CACHE / f"match_{cv_name}_{file[:2]}_{JOB_VERSION}_{MATCH_VERSION}.json"
+    if USE_CACHE and saved.exists():
+        return [CheckedSkill(**item) for item in json.loads(saved.read_text())]
+    results = match(job, cv_text)
+    saved.write_text(json.dumps([result.model_dump() for result in results], indent=2))
+    return results
+
+
+print("\n---- 7. Which jobs fit best? ----")
+print("MODEL: finds the quotes, same as in step 6. It never sees or gives a score.")
+print("CODE:  checks the quotes, calculates the score and sorts the ads.")
+print("Score = share of must-have skills with ✓. The first run is slow.")
+
+for cv_name, cv_path in (("Sam Rivera", CV_SAM_RIVERA), ("Jordan Lee", CV_JORDAN_LEE)):
+    cv_text = cv_path.read_text()
+    ranking = []  # one (score, file, results) per ad
+    for file, job in jobs.items():
+        if job is None:
+            continue
+        results = match_saved(file, job, cv_path.stem, cv_text)
+        ranking.append((score(results), file, results))
+    # highest score first. Ads with the same score stay in ad order
+    ranking.sort(key=lambda item: item[0], reverse=True)
+
+    print(f"\n{cv_name}: all ads, best first")
+    print(f"{'ad':4}{'title':42}{'score':8}skills with proof")
+    print("-" * 90)
+    for points, file, results in ranking:
+        proven = ", ".join(result.skill for result in results if result.met)
+        print(f"{file[:2]:4}{jobs[file].title:42}{f'{points}%':8}{proven or '-'}")
+
+    print(f"\n{cv_name}: top three, with evidence")
+    print(f"{'ad':4}{'skill':34}{'CODE: decision':32}quote")
+    print("-" * 90)
+    for points, file, results in ranking[:3]:
+        for result in results:
+            symbol = "✓" if result.met else "✗"
+            reason = code_reason(result, cv_text)
+            quote = result.evidence or "-"
+            print(f"{file[:2]:4}{symbol} {result.skill:32}{reason:32}{quote}")
